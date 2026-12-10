@@ -1,6 +1,7 @@
 """SQLite WAL persistence for causticizing rule versions and checkpoints."""
 
 from .contracts import (
+    BatchPayloadChangedError,
     CausticRuleVersion,
     IdempotencyReceipt,
     LedgerAuditEvent,
@@ -12,6 +13,7 @@ from .contracts import (
 from .service import VatLedgerStore
 
 __all__ = [
+    "BatchPayloadChangedError",
     "CausticRuleVersion",
     "IdempotencyReceipt",
     "LedgerAuditEvent",

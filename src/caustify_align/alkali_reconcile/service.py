@@ -14,7 +14,7 @@ from caustify_align.kiln_guard.contracts import KilnGuardPolicy
 from caustify_align.kiln_guard.service import KilnOutlierGuard
 from caustify_align.lime_scale.contracts import ScaleBoundsConfig
 from caustify_align.lime_scale.service import LimeFeatureScaler
-from caustify_align.liquor_ingest.contracts import SENTINEL_MISSING, LiquorSampleRow, WindowPolicy
+from caustify_align.liquor_ingest.contracts import SENTINEL_MISSING, LiquorSampleRow, SampleDedupPolicy, WindowPolicy
 from caustify_align.liquor_ingest.service import LiquorBatchIngestor
 from caustify_align.slaker_reduce.service import SlakerFixedPointReducer
 from caustify_align.vat_ledger.contracts import CausticRuleVersion
@@ -32,9 +32,15 @@ from .contracts import (
 class AlkaliReconciler:
     """Validates pre/post causticizing alignment, 5-mode numerical parity, and throughput."""
 
-    def __init__(self, rule: CausticRuleVersion, guard_policy: KilnGuardPolicy | None = None) -> None:
+    def __init__(
+        self,
+        rule: CausticRuleVersion,
+        guard_policy: KilnGuardPolicy | None = None,
+        scale_bounds: ScaleBoundsConfig | None = None,
+    ) -> None:
         self._rule = rule
         self._guard_policy = guard_policy or KilnGuardPolicy()
+        self._scale_bounds = scale_bounds
 
     def execute_mode(
         self,
@@ -45,10 +51,13 @@ class AlkaliReconciler:
         base_weights: CausticModelWeights,
         micro_batch_size: int,
         pad_to_multiple: bool = False,
+        dedup_policy: SampleDedupPolicy | None = None,
     ) -> ExecutionModeSnapshot:
         policy = WindowPolicy(window_start_ts, window_end_ts, micro_batch_size, pad_to_multiple)
-        env = LiquorBatchIngestor(self._rule).ingest(f"parity-{mode_name}", records, policy)
-        scaled = LimeFeatureScaler(self._rule).scale_envelope(env)
+        ingestor = LiquorBatchIngestor(self._rule, dedup_policy=dedup_policy)
+        env = ingestor.ingest(f"parity-{mode_name}", records, policy)
+        scaler = LimeFeatureScaler(self._rule, self._scale_bounds) if self._scale_bounds is not None else LimeFeatureScaler(self._rule)
+        scaled = scaler.scale_envelope(env)
         raw_red = SlakerFixedPointReducer(self._rule).reduce_micro_batches(scaled, base_weights.weights, base_weights.bias)
         guarded = KilnOutlierGuard(self._rule, self._guard_policy).adjudicate(raw_red)
         accum = CausticGradientAccumulator(self._rule, base_weights.state_revision)
@@ -68,6 +77,7 @@ class AlkaliReconciler:
         base_weights: CausticModelWeights,
         tolerance: float = 1e-12,
         shuffle_seed: int = 202611,
+        dedup_policy: SampleDedupPolicy | None = None,
     ) -> FiveModeParityReport:
         shuffled = list(records)
         random.Random(shuffle_seed).shuffle(shuffled)
@@ -86,7 +96,9 @@ class AlkaliReconciler:
             ("padded_slots", padded_records, 5, True),
         ]
         snapshots = {
-            name: self.execute_mode(name, recs, window_start_ts, window_end_ts, base_weights, mb, pad)
+            name: self.execute_mode(
+                name, recs, window_start_ts, window_end_ts, base_weights, mb, pad, dedup_policy=dedup_policy
+            )
             for name, recs, mb, pad in mode_specs
         }
         ref = snapshots["full_batch"]
@@ -107,8 +119,11 @@ class AlkaliReconciler:
         window_end_ts: int,
         prior_weights: CausticModelWeights,
         post_weights: CausticModelWeights,
+        dedup_policy: SampleDedupPolicy | None = None,
     ) -> PrePostReconcileReport:
-        env = LiquorBatchIngestor(self._rule).ingest(batch_id, records, WindowPolicy(window_start_ts, window_end_ts, max(1, len(records))))
+        env = LiquorBatchIngestor(self._rule, dedup_policy=dedup_policy).ingest(
+            batch_id, records, WindowPolicy(window_start_ts, window_end_ts, max(1, len(records)))
+        )
         scaled = LimeFeatureScaler(self._rule).scale_envelope(env)
         reducer = SlakerFixedPointReducer(self._rule)
         pre_red = reducer.reduce_micro_batches(scaled, prior_weights.weights, prior_weights.bias)

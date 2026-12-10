@@ -9,7 +9,11 @@ from typing import Any, Callable, Dict, Tuple
 from urllib.parse import urlparse
 
 from caustify_align.pipeline import CaustifyAlignmentPipeline
-from caustify_align.vat_ledger import LedgerRuleMissingError, LedgerVersionConflictError
+from caustify_align.vat_ledger import (
+    BatchPayloadChangedError,
+    LedgerRuleMissingError,
+    LedgerVersionConflictError,
+)
 
 
 RouteHandler = Callable[[Dict[str, Any]], Tuple[int, Dict[str, Any]]]
@@ -53,6 +57,14 @@ class CaustifyHttpApp:
                 return int(HTTPStatus.BAD_REQUEST), {"error": "invalid_json", "detail": str(exc)}
         try:
             return handler(payload)
+        except BatchPayloadChangedError as exc:
+            return int(HTTPStatus.CONFLICT), {
+                "error": "batch_payload_changed",
+                "detail": str(exc),
+                "batch_id": exc.batch_id,
+                "stored_payload_digest": exc.stored_digest,
+                "submitted_payload_digest": exc.submitted_digest,
+            }
         except LedgerVersionConflictError as exc:
             return int(HTTPStatus.CONFLICT), {"error": "revision_conflict", "detail": str(exc)}
         except LedgerRuleMissingError as exc:

@@ -53,6 +53,8 @@ class SlakerFixedPointReducer:
 
             grad_ints = [0] * self._dim
             bias_grad_int = 0
+            grad_dec = [Decimal(0) for _ in range(self._dim)]
+            bias_grad_dec = Decimal(0)
             sq_err_int = 0
             resid_int = 0
             for v in active:
@@ -61,10 +63,13 @@ class SlakerFixedPointReducer:
                 err = pred - Decimal(str(v.target_caustic_pct))
                 two_err = Decimal(2) * err
                 bias_grad_int += self._to_fixed_int(two_err)
+                bias_grad_dec += two_err
                 sq_err_int += self._to_fixed_int(err * err)
                 resid_int += self._to_fixed_int(err)
                 for j in range(self._dim):
-                    grad_ints[j] += self._to_fixed_int(two_err * x_decs[j])
+                    term = two_err * x_decs[j]
+                    grad_ints[j] += self._to_fixed_int(term)
+                    grad_dec[j] += term
 
             return ShardFixedPointSummary(
                 vat_code=vat_code,
@@ -81,6 +86,8 @@ class SlakerFixedPointReducer:
                 max_mud_solids_pct=max(v.raw_mud_solids_pct for v in active),
                 min_target_pct=min(v.target_caustic_pct for v in active),
                 max_target_pct=max(v.target_caustic_pct for v in active),
+                grad_decimals=tuple(grad_dec),
+                bias_grad_decimal=bias_grad_dec,
             )
 
     def merge_summaries(
@@ -102,6 +109,13 @@ class SlakerFixedPointReducer:
             ]
             t_mu, t_s2 = self._combine_moment_pair(n1, Decimal(left.target_mean_dec), Decimal(left.target_m2_dec), n2, Decimal(right.target_mean_dec), Decimal(right.target_m2_dec))
             merged_resid = float((Decimal(str(left.mean_residual)) * n1 + Decimal(str(right.mean_residual)) * n2) / (n1 + n2))
+            zero_dec = Decimal(0)
+            merged_grad_dec = tuple(
+                (left.grad_decimals[j] if j < len(left.grad_decimals) else zero_dec)
+                + (right.grad_decimals[j] if j < len(right.grad_decimals) else zero_dec)
+                for j in range(self._dim)
+            )
+            merged_bias_grad_dec = (left.bias_grad_decimal or zero_dec) + (right.bias_grad_decimal or zero_dec)
             return ShardFixedPointSummary(
                 vat_code=merged_vat_code,
                 rule_version=left.rule_version,
@@ -117,6 +131,8 @@ class SlakerFixedPointReducer:
                 max_mud_solids_pct=max(left.max_mud_solids_pct, right.max_mud_solids_pct),
                 min_target_pct=min(left.min_target_pct, right.min_target_pct),
                 max_target_pct=max(left.max_target_pct, right.max_target_pct),
+                grad_decimals=merged_grad_dec,
+                bias_grad_decimal=merged_bias_grad_dec,
             )
 
     def reduce_micro_batches(
@@ -145,8 +161,8 @@ class SlakerFixedPointReducer:
             return GlobalSlakerReduction(self._rule.rule_version, 0, zeros, zeros, 0.0, 0.0, zeros, 0.0, 0.0, {}, audit)
 
         merged = self._empty_shard("ALL")
-        w_grads = [0] * self._dim
-        w_bias = 0
+        w_grad_dec = [Decimal(0) for _ in range(self._dim)]
+        w_bias_dec = Decimal(0)
         with localcontext() as ctx:
             ctx.prec = FIXED_DEC_PRECISION
             for code in ordered:
@@ -156,9 +172,11 @@ class SlakerFixedPointReducer:
                     continue
                 merged = self.merge_summaries(merged, shard, "ALL")
                 f_dec = Decimal(str(factor))
+                zero_dec = Decimal(0)
                 for j in range(self._dim):
-                    w_grads[j] += int((Decimal(shard.grad_fixed_ints[j]) * f_dec).to_integral_value(rounding=ROUND_HALF_EVEN))
-                w_bias += int((Decimal(shard.bias_grad_fixed_int) * f_dec).to_integral_value(rounding=ROUND_HALF_EVEN))
+                    precise_j = shard.grad_decimals[j] if j < len(shard.grad_decimals) else zero_dec
+                    w_grad_dec[j] += precise_j * f_dec
+                w_bias_dec += (shard.bias_grad_decimal or zero_dec) * f_dec
             if merged.active_count == 0:
                 return self.finalize_global({})
             n_dec = Decimal(merged.active_count)
@@ -166,8 +184,11 @@ class SlakerFixedPointReducer:
             f_vars = tuple(float(Decimal(v) / n_dec) for v in merged.feature_m2_dec)
             t_mean = float(Decimal(merged.target_mean_dec))
             t_var = float(Decimal(merged.target_m2_dec) / n_dec)
-            grad_sums = tuple(float(Decimal(g) / _SCALE_DEC) for g in w_grads)
-            bias_grad = float(Decimal(w_bias) / _SCALE_DEC)
+            # Prefer the full-precision gradient sums so sub-quantum readings
+            # (extremely small ranges) still influence the update; the fixed
+            # integer path remains available as the deterministic audit grade.
+            grad_sums = tuple(self._decimal_grad_to_float(g) for g in w_grad_dec)
+            bias_grad = self._decimal_grad_to_float(w_bias_dec)
             mse = float(Decimal(merged.sq_err_fixed_int) / (_SCALE_DEC * n_dec))
 
         audit = ReductionAuditMetrics(self._rule.rule_version, len(ordered), merged.active_count, t_mean, t_var, math.sqrt(max(0.0, mse)), f_means, f_vars)
@@ -180,6 +201,17 @@ class SlakerFixedPointReducer:
     @staticmethod
     def _to_fixed_int(val: Decimal) -> int:
         return int((val * _SCALE_DEC).to_integral_value(rounding=ROUND_HALF_EVEN))
+
+    @staticmethod
+    def _decimal_grad_to_float(val: Decimal) -> float:
+        """Convert a precise gradient sum to float without producing NaN/Inf."""
+        try:
+            result = float(val)
+        except (OverflowError, ValueError):
+            return math.copysign(1e308, val)
+        if not math.isfinite(result):
+            return math.copysign(1e308, val) if val != 0 else 0.0
+        return result
 
     @staticmethod
     def _anchor_shifted_moments(values: Sequence[Decimal]) -> Tuple[Decimal, Decimal]:

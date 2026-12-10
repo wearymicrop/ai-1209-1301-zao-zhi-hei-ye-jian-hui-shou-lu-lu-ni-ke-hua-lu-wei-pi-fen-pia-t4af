@@ -45,6 +45,13 @@ PYTHONPATH=src python3 -m caustify_align.cli serve --host 127.0.0.1 --port 8000
 - `GET /api/v1/caustify/ledger`：查询检查点历史、隔离槽位与审计事件。
 - `POST /api/v1/caustify/revisions`：注册新规则版本或按 `batch_id` 执行迟到分片撤回回滚。
 
+### 上报幂等、换料拒收与复测裁定
+
+- 幂等回执绑定完整载荷指纹（规则代次 + 时间窗 + 全部规范记录）：原样重试回放**同一份完整回执**（`checkpoint`/`summary`/`verdicts`/裁定证据一致）；同一 `batch_id` 换料（载荷指纹变化）返回 `409 batch_payload_changed` 并写审计，绝不回放旧回执。
+- 同一批次内相同 `sample_uid` 最多训练一次：完全一致的重传折叠为一条；冲突复测由 `liquor_ingest.SampleDedupAdjudicator` 按物理区间、批次稳健共识与特征漂移确定性裁定（近质量时优先较新复测），依据持久化到 `sample_dedup_decisions` 表，并经 align 响应与 `/ledger` 的 `dedup_decisions` 暴露。
+- 端到端缩放使用 `1e-300` 零方差阈值与全精度 Decimal 梯度和，极小量程有效读数（含 `1e-120` 量级）仍影响预测；管线与账本均加锁，多工段线程并发上报不再出现事务交错失败，基准性能/内存与初版同量级。
+- 上述契约的回归覆盖见 `tests/test_incident_hardening.py`（与原有 49 个测试合计 65 个，`unittest`/`pytest` 均可运行）。
+
 ## 可选容器部署
 
 如需通过容器运行 HTTP 服务（宿主机映射端口 `18510`）：

@@ -3,11 +3,30 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 
 class LedgerVersionConflictError(RuntimeError):
     """Raised when an optimistic-lock state revision check fails."""
+
+
+class BatchPayloadChangedError(RuntimeError):
+    """Raised when a batch_id is re-submitted with a different material payload.
+
+    The reporting interface is idempotent on ``batch_id``: an identical retry
+    replays the original receipt, while a same-batch ``换料`` (payload change)
+    must be rejected instead of silently returning the stale receipt.
+    """
+
+    def __init__(self, batch_id: str, stored_digest: str, submitted_digest: str) -> None:
+        self.batch_id = batch_id
+        self.stored_digest = stored_digest
+        self.submitted_digest = submitted_digest
+        super().__init__(
+            f"Batch {batch_id!r} already has a committed receipt with payload digest "
+            f"{stored_digest[:16]}..., but the re-submitted payload digest is "
+            f"{submitted_digest[:16]}... (same batch_id with changed material is rejected)"
+        )
 
 
 class LedgerRuleMissingError(KeyError):
@@ -72,6 +91,7 @@ class IdempotencyReceipt:
     rule_version: str
     payload_digest: str
     response_summary: Dict[str, object] = field(default_factory=dict)
+    response_payload: Optional[Dict[str, object]] = None
 
 
 @dataclass(frozen=True)

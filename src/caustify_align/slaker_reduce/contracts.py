@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Dict, Tuple
 
 
@@ -26,6 +27,13 @@ class ShardFixedPointSummary:
     max_mud_solids_pct: float
     min_target_pct: float
     max_target_pct: float
+    # Full-precision raw gradient sums carried as Decimal.  The fixed-point int
+    # fields above are kept for the deterministic integer contract / audits;
+    # these precise sums ensure that valid readings on extremely small ranges
+    # (whose per-sample gradient is below the 1e-12 fixed-point quantum) still
+    # contribute to the model update.
+    grad_decimals: Tuple[Decimal, ...] = ()
+    bias_grad_decimal: Decimal = Decimal(0)
 
     def feature_means_float(self) -> Tuple[float, ...]:
         return tuple(float(v) for v in self.feature_means_dec)
