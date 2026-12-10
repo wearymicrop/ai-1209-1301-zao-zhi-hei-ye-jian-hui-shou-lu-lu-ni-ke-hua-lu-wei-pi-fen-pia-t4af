@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "18510:8000"
+    environment:
+      PYTHONPATH: /app/src
+      CAUSTIFY_DB_PATH: /tmp/caustify_align.sqlite3
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

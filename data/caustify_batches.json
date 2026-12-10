@@ -1,0 +1,20 @@
+{
+  "batch_id": "kraft-shift-20261209-a",
+  "rule_version": "caustic-v1",
+  "window_start_ts": 1733700000,
+  "window_end_ts": 1733703600,
+  "records": [
+    {"sample_uid": "SLK-001", "vat_code": "VAT-A", "sampled_ts": 1733700120, "tta_g_l": 118.4, "lime_ratio": 0.84, "slaker_temp_c": 101.6, "mud_solids_pct": 37.2, "caustic_pct": 81.2, "is_padded": false},
+    {"sample_uid": "SLK-002", "vat_code": "VAT-A", "sampled_ts": 1733700360, "tta_g_l": 121.8, "lime_ratio": 0.87, "slaker_temp_c": 102.4, "mud_solids_pct": 38.6, "caustic_pct": 82.4, "is_padded": false},
+    {"sample_uid": "SLK-003", "vat_code": "VAT-A", "sampled_ts": 1733700720, "tta_g_l": 124.2, "lime_ratio": 0.88, "slaker_temp_c": 103.1, "mud_solids_pct": 39.4, "caustic_pct": 83.1, "is_padded": false},
+    {"sample_uid": "SLK-004", "vat_code": "VAT-B", "sampled_ts": 1733700180, "tta_g_l": 115.6, "lime_ratio": 0.81, "slaker_temp_c": 100.8, "mud_solids_pct": 36.1, "caustic_pct": 79.8, "is_padded": false},
+    {"sample_uid": "SLK-005", "vat_code": "VAT-B", "sampled_ts": 1733700540, "tta_g_l": 119.5, "lime_ratio": 0.86, "slaker_temp_c": 102.0, "mud_solids_pct": 38.0, "caustic_pct": 81.9, "is_padded": false},
+    {"sample_uid": "SLK-006", "vat_code": "VAT-B", "sampled_ts": 1733701020, "tta_g_l": 126.8, "lime_ratio": 0.90, "slaker_temp_c": 103.8, "mud_solids_pct": 47.5, "caustic_pct": 84.3, "is_padded": false},
+    {"sample_uid": "SLK-007", "vat_code": "VAT-C", "sampled_ts": 1733700240, "tta_g_l": 117.1, "lime_ratio": 0.83, "slaker_temp_c": 101.2, "mud_solids_pct": 37.5, "caustic_pct": 80.7, "is_padded": false},
+    {"sample_uid": "SLK-008", "vat_code": "VAT-C", "sampled_ts": 1733700840, "tta_g_l": 122.9, "lime_ratio": 0.86, "slaker_temp_c": 102.7, "mud_solids_pct": 39.1, "caustic_pct": 82.6, "is_padded": false},
+    {"sample_uid": "SLK-009", "vat_code": "VAT-C", "sampled_ts": 1733701380, "tta_g_l": 120.4, "lime_ratio": 0.85, "slaker_temp_c": 101.9, "mud_solids_pct": 46.8, "caustic_pct": 83.2, "is_padded": false},
+    {"sample_uid": "SLK-010", "vat_code": "VAT-D", "sampled_ts": 1733700420, "tta_g_l": 116.2, "lime_ratio": 0.82, "slaker_temp_c": 101.5, "mud_solids_pct": 36.8, "caustic_pct": 80.1, "is_padded": false},
+    {"sample_uid": "SLK-011", "vat_code": "VAT-D", "sampled_ts": 1733701140, "tta_g_l": 123.5, "lime_ratio": 0.89, "slaker_temp_c": 103.0, "mud_solids_pct": 40.2, "caustic_pct": 83.4, "is_padded": false},
+    {"sample_uid": "SLK-012", "vat_code": "VAT-D", "sampled_ts": 1733701680, "tta_g_l": 125.1, "lime_ratio": 0.87, "slaker_temp_c": 102.8, "mud_solids_pct": 39.9, "caustic_pct": 82.9, "is_padded": false}
+  ]
+}

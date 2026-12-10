@@ -1,0 +1,2 @@
+# Pure Python 3.11 standard library only; zero third-party packages required.
+# Verified with stdlib-only runtime (sqlite3, decimal, http.server, unittest).

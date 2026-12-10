@@ -1,0 +1,30 @@
+{
+  "rule_version": "caustic-v1",
+  "window_start_ts": 1733700000,
+  "window_end_ts": 1733703600,
+  "learning_rate": 0.04,
+  "weight_decay": 0.001,
+  "max_grad_norm": 4.5,
+  "feature_centers": {
+    "tta_g_l": 120.0,
+    "lime_ratio": 0.85,
+    "slaker_temp_c": 102.0,
+    "mud_solids_pct": 38.0
+  },
+  "feature_scales": {
+    "tta_g_l": 12.0,
+    "lime_ratio": 0.08,
+    "slaker_temp_c": 4.5,
+    "mud_solids_pct": 5.0
+  },
+  "initial_weights": [0.18, 0.24, -0.09, 0.12],
+  "initial_bias": 81.5,
+  "guard_policy": {
+    "z_quarantine_limit": 6.0,
+    "z_downweight_limit": 3.2,
+    "downweight_factor": 0.25,
+    "min_caustic_pct": 45.0,
+    "max_caustic_pct": 96.0,
+    "tail_mud_solids_floor": 46.0
+  }
+}
